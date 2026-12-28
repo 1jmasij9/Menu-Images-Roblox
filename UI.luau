@@ -484,6 +484,7 @@ local Library = {
         local StartSize = nil
 
         local EdgeThickness = 8
+        local MinX, MinY = Minimum.X, Minimum.Y
 
         local MakeEdge = function(Name, Position, Size)
             local Button = Library:Create("TextButton", {
@@ -605,9 +606,9 @@ local Library = {
             end
 
             local vp = getViewport()
-            local minX, minY = Minimum.X, Minimum.Y
-            local maxW = math.max(minX, vp.X - x)
-            local maxH = math.max(minY, vp.Y - y)
+            local minX, minY = MinX, MinY
+            local maxW = math.max(minX, vp.X)
+            local maxH = math.max(minY, vp.Y)
 
             if w < minX then
                 if CurrentSide == "L" then
@@ -627,8 +628,13 @@ local Library = {
             x = math.clamp(x, 0, math.max(0, vp.X - w))
             y = math.clamp(y, 0, math.max(0, vp.Y - h))
 
-            Self:Tween({Position = UDim2.fromOffset(x, y)}, TweenInfo.new(0.12, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
-            Self:Tween({Size = UDim2.fromOffset(w, h)}, TweenInfo.new(0.12, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
+            if CurrentSide == "R" or CurrentSide == "B" or CurrentSide == "BR" then
+                w = math.clamp(w, minX, math.max(minX, vp.X - x))
+                h = math.clamp(h, minY, math.max(minY, vp.Y - y))
+            end
+
+            Gui.Position = UDim2.fromOffset(x, y)
+            Gui.Size = UDim2.fromOffset(w, h)
         end)
     end
 
@@ -1587,20 +1593,27 @@ local Library = {
                     Size = UDim2.new(0, 0, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundTransparency = 1,
-                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextXAlignment = Enum.TextXAlignment.Right,
                     AutomaticSize = Enum.AutomaticSize.X
                 }):AddToTheme({TextColor3 = 'Text'})
-                
+
                 Items["Icon"] = Library:Create("ImageLabel", {
                     Name = "\0",
                     Parent = Items["KeyButton"].Instance,
                     ImageTransparency = 0.5,
                     Image = "rbxassetid://123270284055054",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, 50, 0, 2),
-                    Size = UDim2.new(0, 18, 0, 18),
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(0, -6, 0.5, 0),
+                    Size = UDim2.new(0, 16, 0, 16),
                     BorderSizePixel = 0
                 }):AddToTheme({ImageColor3 = 'Text'})
+
+                Library:Create("UIPadding", {
+                    Name = "\0",
+                    Parent = Items["KeyButton"].Instance,
+                    PaddingLeft = UDim.new(0, 24)
+                })
 
                 Items["KeybindWindow"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -2178,29 +2191,18 @@ local Library = {
                         end
                     end)
 
-                    grip.Activated:Connect(function()
-                        if draggingGrip then return end
-                        sizeIndex = (sizeIndex % #sizes) + 1
-                        local target = sizes[sizeIndex]
-                        Items["MainFrame"]:Tween({Size = target}, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
-                        task.delay(0.22, function()
-                            local nvp = getViewport()
-                            local ax, ay = gui.AbsolutePosition.X, gui.AbsolutePosition.Y
-                            local aw, ah = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
-                            ax = math.clamp(ax, 0, math.max(0, nvp.X - aw))
-                            ay = math.clamp(ay, 0, math.max(0, nvp.Y - ah))
-                            gui.Position = UDim2.new(0, ax, 0, ay)
-                        end)
-                    end)
+                    -- drag-only grip (no auto size cycling)
 
                     UserInputService.InputChanged:Connect(function(input)
                         if not draggingGrip then return end
                         if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
                         local delta = input.Position - startMouse
                         local nvp = getViewport()
-                        local w = math.clamp(startSize.X + delta.X, 320, math.max(320, nvp.X - gui.AbsolutePosition.X))
-                        local h = math.clamp(startSize.Y + delta.Y, 240, math.max(240, nvp.Y - gui.AbsolutePosition.Y))
-                        gui.Size = UDim2.new(0, w, 0, h)
+                        local maxW = math.max(320, nvp.X - gui.AbsolutePosition.X)
+                        local maxH = math.max(240, nvp.Y - gui.AbsolutePosition.Y)
+                        local w = math.clamp(startSize.X + delta.X, 320, math.min(maxW, nvp.X))
+                        local h = math.clamp(startSize.Y + delta.Y, 240, math.min(maxH, nvp.Y))
+                        gui.Size = UDim2.fromOffset(math.floor(w), math.floor(h))
                     end)
                 end
                 
@@ -2419,7 +2421,7 @@ local Library = {
                 end
             end)
 
-            Window:Center()
+            Library.CurrentWindow = Window
             return setmetatable(Window, Library)
         end
 
@@ -4085,8 +4087,9 @@ local Library = {
             return setmetatable(Textbox, Library)
         end
 
-        Library.InitWindow = function(Self)
-            local SettingsPage = Self:Page({Name = "Settings", Icon = "rbxassetid://122377900702229"})
+        Library.InitWindow = function(Self, Win)
+            local Target = Win or (Self and Self.Items and Self.Items.Pages and Self) or Library.CurrentWindow or Self
+            local SettingsPage = Target:Page({Name = "Settings", Icon = "rbxassetid://122377900702229"})
 
             local ConfigsSection = SettingsPage:Section({Name = "Configs", Side = 1})
             local ThemingSection = SettingsPage:Section({Name = "Theming", Side = 2})
@@ -4204,9 +4207,10 @@ local Library = {
                 ConfigsSection:Toggle({
                     Name = "Watermark",
                     Flag = "Watermark",
-                    Default = true,
+                    Default = false,
                     Callback = function(Value)
-                        Self.Watermark:SetVisibility(Value)
+                        local wm = (Library and Library.Watermark) or (Self and Self.Watermark)
+                        if wm then wm:SetVisibility(Value) end
                     end
                 })
 
