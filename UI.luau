@@ -1,5 +1,3 @@
-
-
 if getgenv().Library and getgenv().Library.Exit then
     getgenv().Library:Exit()
 end
@@ -72,6 +70,7 @@ local Library = {
     ThemeMap = { },
 
     OpenFrames = { },
+    Keybinds = { },
 
     Holder = nil,
     UnusedHolder = nil,
@@ -1646,6 +1645,24 @@ local Library = {
 
             local IsSettings = Data.Section and Data.Section.IsSettings
 
+            local ListItem
+
+            local function RefreshListItem()
+                if ListItem then
+                    ListItem:Set(Data.Name or Keybind.Flag, Keybind.Value)
+                    ListItem:SetStatus(Keybind.Toggled == true and Keybind.Value ~= "None")
+                end
+            end
+
+            function Keybind:AttachList(List)
+                if ListItem or Data.NoList then
+                    return
+                end
+
+                ListItem = List:Add(Data.Name or Keybind.Flag, Keybind.Value)
+                RefreshListItem()
+            end
+
             function Keybind:SetOpen(Bool)
                 if Debounce then 
                     return 
@@ -1707,6 +1724,8 @@ local Library = {
                     Key = Keybind.Key,
                     Toggled = Keybind.Toggled
                 }
+
+                RefreshListItem()
     
                 if Data.Callback then 
                     Library:SafeCall(Data.Callback, Keybind.Toggled)
@@ -1723,6 +1742,10 @@ local Library = {
                     Keybind.Mode = Value
 
                     Keybind:SetMode(Value)
+
+                    if Value == "Always" then
+                        Keybind:Press(true)
+                    end
                 end
             })
     
@@ -1737,6 +1760,8 @@ local Library = {
                 elseif Keybind.Mode == "Always" then 
                     Keybind.Toggled = true
                 end
+
+                RefreshListItem()
     
                 Flags[Keybind.Flag] = {
                     Mode = Keybind.Mode,
@@ -1771,7 +1796,6 @@ local Library = {
                         Library:SafeCall(Data.Callback, Keybind.Toggled)
                     end
 
-                    Items["Icon"].Instance.Position = UDim2.new(0, Items["KeyButton"].Instance.TextBounds.X + 8, 0, 2)
                 elseif type(Key) == "table" then
                     local RealKey = Key.Key == "Backspace" and "None" or Key.Key
                     Keybind.Key = tostring(Key.Key)
@@ -1796,7 +1820,6 @@ local Library = {
                         Library:SafeCall(Data.Callback, Keybind.Toggled)
                     end
 
-                    Items["Icon"].Instance.Position = UDim2.new(0, Items["KeyButton"].Instance.TextBounds.X + 8, 0, 2)
                 elseif table.find({"Toggle", "Hold", "Always"}, Key) then
                     Keybind.Mode = Key
                     Keybind:SetMode(Key)
@@ -1807,13 +1830,13 @@ local Library = {
                 end
 
                 Keybind.Picking = false
+                RefreshListItem()
             end
     
             Items["KeyButton"]:Connect("MouseButton1Click", function()
                 Keybind.Picking = true 
     
                 Items["KeyButton"].Instance.Text = ". . ."
-                Items["Icon"].Instance.Position = UDim2.new(0, Items["KeyButton"].Instance.TextBounds.X + 8, 0, 2)
     
                 local InputBegan
                 InputBegan = UserInputService.InputBegan:Connect(function(Input)
@@ -1881,6 +1904,32 @@ local Library = {
             Items["KeyButton"]:Connect("MouseButton2Down", function()
                 Keybind:SetOpen(not Keybind.IsOpen)
             end)
+
+            Library:Connect(UserInputService.InputBegan, function(Input)
+                local Type = Input.UserInputType
+                if Type ~= Enum.UserInputType.MouseButton1 and Type ~= Enum.UserInputType.MouseButton2 and Type ~= Enum.UserInputType.Touch then
+                    return
+                end
+
+                if not Keybind.IsOpen then
+                    return
+                end
+
+                if Items["KeybindWindow"]:IsMouseOverFrame() or Items["KeyButton"]:IsMouseOverFrame() then
+                    return
+                end
+
+                -- the mode option list is parented outside the popup
+                if ModeDropdown.IsOpen and ModeDropdown.Holder:IsMouseOverFrame() then
+                    return
+                end
+
+                if ModeDropdown.IsOpen then
+                    ModeDropdown:SetOpen(false)
+                end
+
+                Keybind:SetOpen(false)
+            end)
     
             if Data.Default then 
                 Keybind:Set({
@@ -1891,6 +1940,11 @@ local Library = {
     
             SetFlags[Keybind.Flag] = function(Value)
                 Keybind:Set(Value)
+            end
+
+            table.insert(Library.Keybinds, Keybind)
+            if Library.KeyList then
+                Keybind:AttachList(Library.KeyList)
             end
 
             return Keybind, Items 
@@ -2001,6 +2055,10 @@ local Library = {
         end
 
         Library.Watermark = function(Self, Params)
+            if Library.WatermarkInstance then
+                return Library.WatermarkInstance
+            end
+
             Params = Params or { }
 
             local Watermark = {
@@ -2013,71 +2071,83 @@ local Library = {
                 Items["Watermark"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Library.Holder.Instance,
-                    AnchorPoint = Vector2.new(0, 0),
-                    Position = UDim2.new(0, 14, 0, 14),
-                    Size = UDim2.new(0, 0, 0, 36),
-                    BorderSizePixel = 0,
+                    Size = UDim2.new(0, 0, 0, 45),
                     AutomaticSize = Enum.AutomaticSize.X,
-                    BackgroundTransparency = 0.08,
-                    BackgroundColor3 = Library.Theme["Background"]
-                }):AddToTheme({BackgroundColor3 = 'Background'})
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Inline"]
+                }):AddToTheme({BackgroundColor3 = 'Inline'})
 
                 Items["Watermark"]:MakeDraggable()
 
-                Library:Create("UICorner", {Name = "\0", Parent = Items["Watermark"].Instance, CornerRadius = UDim.new(0, 8)})
+                Library:Create("UICorner", {Name = "\0", Parent = Items["Watermark"].Instance})
                 Library:Create("UIStroke", {Name = "\0", Parent = Items["Watermark"].Instance, Color = Library.Theme["Outline"], ApplyStrokeMode = Enum.ApplyStrokeMode.Border}):AddToTheme({Color = 'Outline'})
-                Library:Create("UIPadding", {Name = "\0", Parent = Items["Watermark"].Instance, PaddingRight = UDim.new(0, 10), PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)})
-                Library:Create("UIListLayout", {Name = "\0", Parent = Items["Watermark"].Instance, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder})
+                Library:Create("UIPadding", {Name = "\0", Parent = Items["Watermark"].Instance, PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)})
+                Library:Create("UIListLayout", {Name = "\0", Parent = Items["Watermark"].Instance, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder})
 
                 Items["Logo"] = Library:Create("ImageLabel", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
-                    ImageColor3 = Library.Theme["Accent"],
                     Image = Watermark.Logo,
+                    ImageColor3 = Library.Theme["Accent"],
+                    ScaleType = Enum.ScaleType.Fit,
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(0, 18, 0, 18),
+                    Size = UDim2.new(0, 30, 0, 30),
                     BorderSizePixel = 0,
                     LayoutOrder = 1
                 }):AddToTheme({ImageColor3 = 'Accent'})
 
-                Items["Value"] = Library:Create("TextLabel", {
+                Items["Title"] = Library:Create("TextLabel", {
                     Name = "\0",
                     FontFace = Library.Font,
                     TextSize = Library.FontSize,
                     Parent = Items["Watermark"].Instance,
-                    TextColor3 = Library.Theme["Text"],
                     Text = Watermark.Name,
-                    Size = UDim2.new(0, 0, 0, 14),
+                    TextColor3 = Library.Theme["Text"],
                     BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
+                    Size = UDim2.new(0, 0, 1, 0),
                     AutomaticSize = Enum.AutomaticSize.X,
-                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BorderSizePixel = 0,
                     LayoutOrder = 2
                 }):AddToTheme({TextColor3 = 'Text'})
 
-                Items["Divider"] = Library:Create("Frame", {
+                Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
-                    Size = UDim2.new(0, 1, 0, 16),
+                    Size = UDim2.new(0, 1, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Outline"],
                     LayoutOrder = 3
                 }):AddToTheme({BackgroundColor3 = 'Outline'})
 
-                Items["Meta"] = Library:Create("TextLabel", {
+                Items["Stats"] = Library:Create("Frame", {
                     Name = "\0",
-                    FontFace = Library.Font,
-                    TextSize = Library.FontSize,
                     Parent = Items["Watermark"].Instance,
-                    TextColor3 = Library.Theme["Inactive Text"],
-                    Text = "0 fps | 0 ms",
-                    Size = UDim2.new(0, 0, 0, 14),
                     BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
+                    Size = UDim2.new(0, 0, 1, 0),
                     AutomaticSize = Enum.AutomaticSize.X,
-                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BorderSizePixel = 0,
                     LayoutOrder = 4
-                }):AddToTheme({TextColor3 = 'Inactive Text'})
+                })
+
+                Library:Create("UIListLayout", {Name = "\0", Parent = Items["Stats"].Instance, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder})
+
+                for Order, Key in { "FPS", "Ping" } do
+                    Items[Key] = Library:Create("TextLabel", {
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextSize = Library.FontSize,
+                        Parent = Items["Stats"].Instance,
+                        Text = string.upper(Key) .. ": 0",
+                        TextColor3 = Library.Theme["Text"],
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        BackgroundTransparency = 1,
+                        Size = UDim2.new(0, 0, 0, 17),
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        BorderSizePixel = 0,
+                        LayoutOrder = Order
+                    }):AddToTheme({TextColor3 = 'Text'})
+                    Items[Key].Instance.TextSize = 13
+                end
 
                 Watermark.Items = Items
             end
@@ -2087,32 +2157,43 @@ local Library = {
             end
 
             function Watermark:SetText(Text)
-                Items["Value"].Instance.Text = tostring(Text)
+                Items["Title"].Instance.Text = tostring(Text)
             end
 
             function Watermark:SetMeta(Text)
-                Items["Meta"].Instance.Text = tostring(Text)
+                Items["Ping"].Instance.Text = tostring(Text)
             end
 
-            task.spawn(function()
-                local last = os.clock()
-                local frames = 0
-                while Items["Watermark"] and Items["Watermark"].Instance and Items["Watermark"].Instance.Parent do
-                    frames += 1
-                    local now = os.clock()
-                    if now - last >= 1 then
-                        local fps = frames
-                        frames = 0
-                        last = now
-                        local ping = 0
-                        pcall(function()
-                            local stats = game:GetService("Stats")
-                            local item = stats.Network.ServerStatsItem["Data Ping"]
-                            ping = math.floor(item:GetValue())
-                        end)
-                        Items["Meta"].Instance.Text = tostring(fps) .. " fps | " .. tostring(ping) .. " ms"
-                    end
-                    RunService.RenderStepped:Wait()
+            local Frames = 0
+            local Last = os.clock()
+
+            Library:Connect(RunService.RenderStepped, function()
+                Frames += 1
+
+                local Now = os.clock()
+                if Now - Last < 1 then
+                    return
+                end
+
+                local Fps = math.floor(Frames / (Now - Last) + 0.5)
+                Frames = 0
+                Last = Now
+
+                local Ok, Ping = pcall(function()
+                    return math.floor(LocalPlayer:GetNetworkPing() * 1000)
+                end)
+
+                Items["FPS"].Instance.Text = "FPS: " .. Fps
+                Items["Ping"].Instance.Text = "PING: " .. (Ok and Ping or 0) .. "ms"
+            end)
+
+            -- bottom centre, stored as pure offsets because MakeDraggable only reads offsets
+            task.defer(function()
+                local Gui = Items["Watermark"].Instance
+                task.wait()
+                if Gui.Parent then
+                    local Screen = Gui.Parent.AbsoluteSize
+                    Gui.Position = UDim2.fromOffset((Screen.X - Gui.AbsoluteSize.X) / 2, Screen.Y - Gui.AbsoluteSize.Y - 10)
                 end
             end)
 
@@ -3922,6 +4003,7 @@ local Library = {
                     Default = Data.Default or Data.default or Enum.KeyCode.E,
                     Callback = Data.Callback or Data.callback or function() end,
                     Mode = Data.Mode or Data.mode or "Toggle",
+                    NoList = Data.NoList,
 
                     Window = Label.Window,
                     Page = Label.Page,
@@ -3931,6 +4013,7 @@ local Library = {
                 local NewKeybind, KeybindItems = Library:CreateKeybind({
                     Parent = Items["SubElements"],
                     Name = Keybind.Name,
+                    NoList = Keybind.NoList,
                     Page = Keybind.Page,
                     Section = Keybind.Section,
                     Flag = Keybind.Flag,
@@ -4105,86 +4188,511 @@ local Library = {
         end
 
         Library.KeybindList = function(Self, Params)
-            Params = Params or {}
-            local KeybindList = { Name = Params.Name or "Keybinds", Items = {}, Keys = {} }
-            local Items = {}
-            Items["Holder"] = Library:Create("Frame", {
-                Name = "\0", Parent = Library.Holder.Instance,
-                AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 14, 0, 70),
-                Size = UDim2.new(0, 190, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-                BackgroundTransparency = 0.08, BackgroundColor3 = Library.Theme["Background"], BorderSizePixel = 0
-            }):AddToTheme({BackgroundColor3 = 'Background'})
-            Items["Holder"]:MakeDraggable()
-            Library:Create("UICorner", {Name="\0", Parent = Items["Holder"].Instance, CornerRadius = UDim.new(0, 8)})
-            Library:Create("UIStroke", {Name="\0", Parent = Items["Holder"].Instance, Color = Library.Theme["Outline"], ApplyStrokeMode = Enum.ApplyStrokeMode.Border}):AddToTheme({Color='Outline'})
-            Library:Create("UIPadding", {Name="\0", Parent = Items["Holder"].Instance, PaddingTop=UDim.new(0,8), PaddingBottom=UDim.new(0,8), PaddingLeft=UDim.new(0,10), PaddingRight=UDim.new(0,10)})
-            local ListLayout = Library:Create("UIListLayout", {Name="\0", Parent = Items["Holder"].Instance, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder})
-
-            Items["Title"] = Library:Create("TextLabel", {
-                Name="\0", Parent=Items["Holder"].Instance, BackgroundTransparency=1, Size=UDim2.new(1,0,0,16),
-                FontFace=Library.Font, TextSize=Library.FontSize, TextXAlignment=Enum.TextXAlignment.Left,
-                Text=KeybindList.Name, TextColor3=Library.Theme["Accent"], BorderSizePixel=0
-            }):AddToTheme({TextColor3='Accent'})
-
-            Items["Line"] = Library:Create("Frame", {Name="\0", Parent=Items["Holder"].Instance, Size=UDim2.new(1,0,0,1), BorderSizePixel=0, BackgroundColor3=Library.Theme["Outline"]}):AddToTheme({BackgroundColor3='Outline'})
-            Items["List"] = Library:Create("Frame", {Name="\0", Parent=Items["Holder"].Instance, BackgroundTransparency=1, Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, BorderSizePixel=0})
-            Library:Create("UIListLayout", {Name="\0", Parent=Items["List"].Instance, Padding=UDim.new(0,4), SortOrder=Enum.SortOrder.LayoutOrder})
-
-            function KeybindList:SetVisibility(Bool) Items["Holder"].Instance.Visible = Bool end
-            function KeybindList:Add(Name, Key)
-                local Row = Library:Create("Frame", {Name="\0", Parent=Items["List"].Instance, BackgroundTransparency=1, Size=UDim2.new(1,0,0,14), BorderSizePixel=0})
-                local Left = Library:Create("TextLabel", {Name="\0", Parent=Row.Instance, BackgroundTransparency=1, Size=UDim2.new(1,-60,1,0), FontFace=Library.Font, TextSize=Library.FontSize, TextXAlignment=Enum.TextXAlignment.Left, Text=tostring(Name), TextColor3=Library.Theme["Text"], BorderSizePixel=0}):AddToTheme({TextColor3='Text'})
-                local Right = Library:Create("TextLabel", {Name="\0", Parent=Row.Instance, BackgroundTransparency=1, AnchorPoint=Vector2.new(1,0), Position=UDim2.new(1,0,0,0), Size=UDim2.new(0,60,1,0), FontFace=Library.Font, TextSize=Library.FontSize, TextXAlignment=Enum.TextXAlignment.Right, Text="["..tostring(Key).."]", TextColor3=Library.Theme["Inactive Text"], BorderSizePixel=0}):AddToTheme({TextColor3='Inactive Text'})
-                local obj = {Row=Row, Left=Left, Right=Right}
-                function obj:SetKey(NewKey) Right.Instance.Text = "["..tostring(NewKey).."]" end
-                function obj:Remove() Row.Instance:Destroy() end
-                return obj
+            if Library.KeyList then
+                return Library.KeyList
             end
 
-            KeybindList.Items = Items
+            Params = Params or { }
+
+            local KeybindList = {
+                Name = Params.Name or Params.name or "Keybind List",
+                Keys = { },
+                Items = { }
+            }
+
+            local Items = { } do
+                Items["KeybindList"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Library.Holder.Instance,
+                    Position = UDim2.fromOffset(14, math.floor(getViewport().Y * 0.4)),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.XY
+                })
+
+                Items["KeybindList"]:MakeDraggable()
+
+                Items["Top"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["KeybindList"].Instance,
+                    Size = UDim2.new(0, 220, 0, 35),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Top"]
+                }):AddToTheme({BackgroundColor3 = 'Top'})
+
+                Library:Create("UICorner", {Name = "\0", Parent = Items["Top"].Instance, BottomLeftRadius = UDim.new(0, 0), BottomRightRadius = UDim.new(0, 0)})
+                Library:Create("UIStroke", {Name = "\0", Parent = Items["Top"].Instance, Color = Library.Theme["Outline"], ApplyStrokeMode = Enum.ApplyStrokeMode.Border}):AddToTheme({Color = 'Outline'})
+
+                Items["Title"] = Library:Create("TextLabel", {
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextSize = Library.FontSize,
+                    Parent = Items["Top"].Instance,
+                    Text = KeybindList.Name,
+                    TextColor3 = Library.Theme["Text"],
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Position = UDim2.new(0, 12, 0, 0),
+                    Size = UDim2.new(1, -24, 1, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0
+                }):AddToTheme({TextColor3 = 'Text'})
+
+                Items["Content"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["KeybindList"].Instance,
+                    Position = UDim2.new(0, 0, 0, 35),
+                    Size = UDim2.new(0, 220, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Inline"]
+                }):AddToTheme({BackgroundColor3 = 'Inline'})
+
+                Library:Create("UICorner", {Name = "\0", Parent = Items["Content"].Instance, TopLeftRadius = UDim.new(0, 0), TopRightRadius = UDim.new(0, 0)})
+                Library:Create("UIStroke", {Name = "\0", Parent = Items["Content"].Instance, Color = Library.Theme["Outline"], ApplyStrokeMode = Enum.ApplyStrokeMode.Border}):AddToTheme({Color = 'Outline'})
+                Library:Create("UIPadding", {Name = "\0", Parent = Items["Content"].Instance, PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)})
+                Library:Create("UIListLayout", {Name = "\0", Parent = Items["Content"].Instance, SortOrder = Enum.SortOrder.LayoutOrder})
+
+                KeybindList.Items = Items
+            end
+
+            local RowTween = TweenInfo.new(0.4, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+            local RowHeight = 18
+            local RowSlot = RowHeight + 6
+            local Slide = 14
+
+            -- rows stay hidden until SetStatus(true)
+            function KeybindList:Add(Name, Key)
+                local Row = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["Content"].Instance,
+                    BackgroundTransparency = 1,
+                    ClipsDescendants = true,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
+                    BorderSizePixel = 0
+                })
+
+                local function MakeLabel(Text, ThemeKey, Alignment, Offset)
+                    return Library:Create("TextLabel", {
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextSize = Library.FontSize,
+                        Parent = Row.Instance,
+                        Text = Text,
+                        TextColor3 = Library.Theme[ThemeKey],
+                        TextTransparency = 1,
+                        TextXAlignment = Alignment,
+                        Position = UDim2.new(0, Offset, 0, 0),
+                        Size = UDim2.new(1, 0, 0, RowHeight),
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0
+                    }):AddToTheme({TextColor3 = ThemeKey})
+                end
+
+                local Left = MakeLabel(tostring(Name), "Text", Enum.TextXAlignment.Left, -Slide)
+                local Right = MakeLabel(string.upper(tostring(Key or "None")), "Inactive Text", Enum.TextXAlignment.Right, Slide)
+
+                local Entry = { Active = false }
+
+                function Entry:Set(NewName, NewKey)
+                    if NewName ~= nil then
+                        Left.Instance.Text = tostring(NewName)
+                    end
+
+                    if NewKey ~= nil then
+                        Right.Instance.Text = string.upper(tostring(NewKey))
+                    end
+                end
+
+                function Entry:SetKey(NewKey)
+                    Entry:Set(nil, NewKey)
+                end
+
+                function Entry:SetStatus(Bool)
+                    if Entry.Active == Bool then
+                        return
+                    end
+
+                    Entry.Active = Bool
+
+                    if Bool then
+                        Row.Instance.Visible = true
+                    else
+                        task.delay(0.4, function()
+                            if not Entry.Active and Row.Instance.Parent then
+                                Row.Instance.Visible = false
+                            end
+                        end)
+                    end
+
+                    local Transparency = Bool and 0 or 1
+                    Row:Tween({Size = UDim2.new(1, 0, 0, Bool and RowSlot or 0)}, RowTween)
+                    Left:Tween({TextTransparency = Transparency, Position = UDim2.new(0, Bool and 0 or -Slide, 0, 0)}, RowTween)
+                    Right:Tween({TextTransparency = Transparency, Position = UDim2.new(0, Bool and 0 or Slide, 0, 0)}, RowTween)
+                end
+
+                function Entry:Remove()
+                    local Index = table.find(KeybindList.Keys, Entry)
+                    if Index then
+                        table.remove(KeybindList.Keys, Index)
+                    end
+
+                    Row.Instance:Destroy()
+                end
+
+                table.insert(KeybindList.Keys, Entry)
+                return Entry
+            end
+
+            function KeybindList:SetVisibility(Bool)
+                Items["KeybindList"].Instance.Visible = Bool
+            end
+
+            function KeybindList:SetText(Text)
+                Items["Title"].Instance.Text = tostring(Text)
+            end
+
+            Library.KeyList = KeybindList
             Library.KeybindListObject = KeybindList
+
+            -- keybinds created before the list existed
+            for _, Keybind in Library.Keybinds do
+                Keybind:AttachList(KeybindList)
+            end
+
             return KeybindList
         end
 
         Library.ESPPreview = function(Self, Params)
-            Params = Params or {}
-            local ESPPreview = { Name = Params.Name or "ESP Preview", Items = {}, Settings = {Boxes=false, Names=false, Health=false, Distance=false} }
-            local Items = {}
-            Items["Holder"] = Library:Create("Frame", {
-                Name="\0", Parent=Library.Holder.Instance, AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0),
-                Size=UDim2.new(0,220,0,280), BackgroundTransparency=0.08, BackgroundColor3=Library.Theme["Background"], BorderSizePixel=0
-            }):AddToTheme({BackgroundColor3='Background'})
-            Items["Holder"]:MakeDraggable()
-            Library:Create("UICorner", {Name="\0", Parent=Items["Holder"].Instance, CornerRadius=UDim.new(0,8)})
-            Library:Create("UIStroke", {Name="\0", Parent=Items["Holder"].Instance, Color=Library.Theme["Outline"], ApplyStrokeMode=Enum.ApplyStrokeMode.Border}):AddToTheme({Color='Outline'})
-
-            Items["Title"] = Library:Create("TextLabel", {Name="\0", Parent=Items["Holder"].Instance, BackgroundTransparency=1, Position=UDim2.new(0,12,0,8), Size=UDim2.new(1,-24,0,16), FontFace=Library.Font, TextSize=Library.FontSize, TextXAlignment=Enum.TextXAlignment.Left, Text=ESPPreview.Name, TextColor3=Library.Theme["Accent"], BorderSizePixel=0}):AddToTheme({TextColor3='Accent'})
-            Items["Line"] = Library:Create("Frame", {Name="\0", Parent=Items["Holder"].Instance, Position=UDim2.new(0,10,0,30), Size=UDim2.new(1,-20,0,1), BorderSizePixel=0, BackgroundColor3=Library.Theme["Outline"]}):AddToTheme({BackgroundColor3='Outline'})
-
-            Items["Preview"] = Library:Create("Frame", {Name="\0", Parent=Items["Holder"].Instance, Position=UDim2.new(0,10,0,40), Size=UDim2.new(1,-20,1,-50), BackgroundTransparency=0.2, BackgroundColor3=Library.Theme["Inline"], BorderSizePixel=0}):AddToTheme({BackgroundColor3='Inline'})
-            Library:Create("UICorner", {Name="\0", Parent=Items["Preview"].Instance, CornerRadius=UDim.new(0,6)})
-
-            Items["Avatar"] = Library:Create("ImageLabel", {Name="\0", Parent=Items["Preview"].Instance, AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0.5,0,0.56,0), Size=UDim2.new(0,90,0,140), BackgroundTransparency=1, Image="rbxasset://textures/ui/GuiImagePlaceholder.png", BorderSizePixel=0})
-
-            Items["Box"] = Library:Create("Frame", {Name="\0", Parent=Items["Preview"].Instance, AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0.5,0,0.56,0), Size=UDim2.new(0,95,0,145), BackgroundTransparency=1, BorderSizePixel=0, Visible=false})
-            Library:Create("UIStroke", {Name="\0", Parent=Items["Box"].Instance, Color=Library.Theme["Accent"], Thickness=1}):AddToTheme({Color='Accent'})
-
-            Items["Name"] = Library:Create("TextLabel", {Name="\0", Parent=Items["Preview"].Instance, AnchorPoint=Vector2.new(0.5,0), Position=UDim2.new(0.5,0,0.08,0), Size=UDim2.new(1,0,0,14), BackgroundTransparency=1, FontFace=Library.Font, TextSize=Library.FontSize, Text="Player", TextColor3=Library.Theme["Text"], Visible=false, BorderSizePixel=0}):AddToTheme({TextColor3='Text'})
-            Items["Distance"] = Library:Create("TextLabel", {Name="\0", Parent=Items["Preview"].Instance, AnchorPoint=Vector2.new(0.5,1), Position=UDim2.new(0.5,0,0.98,0), Size=UDim2.new(1,0,0,14), BackgroundTransparency=1, FontFace=Library.Font, TextSize=Library.FontSize, Text="[25m]", TextColor3=Library.Theme["Inactive Text"], Visible=false, BorderSizePixel=0}):AddToTheme({TextColor3='Inactive Text'})
-
-            Items["HealthBg"] = Library:Create("Frame", {Name="\0", Parent=Items["Preview"].Instance, AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0.5,-56,0.56,0), Size=UDim2.new(0,4,0,145), BackgroundColor3=Color3.fromRGB(20,20,20), BorderSizePixel=0, Visible=false})
-            Items["HealthFill"] = Library:Create("Frame", {Name="\0", Parent=Items["HealthBg"].Instance, AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,0,1,0), Size=UDim2.new(1,0,0.75,0), BackgroundColor3=Color3.fromRGB(88, 255, 88), BorderSizePixel=0})
-
-            function ESPPreview:SetVisibility(Bool) Items["Holder"].Instance.Visible = Bool end
-            function ESPPreview:SetSetting(Name, Value)
-                ESPPreview.Settings[Name] = Value
-                if Name == "Boxes" then Items["Box"].Instance.Visible = Value end
-                if Name == "Names" then Items["Name"].Instance.Visible = Value end
-                if Name == "Distance" then Items["Distance"].Instance.Visible = Value end
-                if Name == "Health" then Items["HealthBg"].Instance.Visible = Value end
+            if Library.ESPPreviewObject then
+                return Library.ESPPreviewObject
             end
 
-            ESPPreview.Items = Items
+            Params = Params or { }
+
+            local Window = (Self.Items and Self.Items.MainFrame and Self) or Library.CurrentWindow
+            assert(Window, "ESPPreview: create a Window first")
+
+            local ESPPreview = {
+                Name = Params.Name or Params.name or "ESP Preview",
+                Window = Window,
+                Model = nil,
+                Enabled = true,
+                Spinning = false,
+                Items = { },
+                Settings = { Boxes = false, Names = false, Health = false, Distance = false }
+            }
+
+            local Items = { } do
+                -- parented to the ScreenGui: MainFrame clips its descendants
+                Items["Holder"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Library.Holder.Instance,
+                    Size = UDim2.fromOffset(220, 320),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Inline"]
+                }):AddToTheme({BackgroundColor3 = 'Inline'})
+
+                Library:Create("UICorner", {Name = "\0", Parent = Items["Holder"].Instance})
+                Library:Create("UIStroke", {Name = "\0", Parent = Items["Holder"].Instance, Color = Library.Theme["Outline"], ApplyStrokeMode = Enum.ApplyStrokeMode.Border}):AddToTheme({Color = 'Outline'})
+
+                Items["Top"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["Holder"].Instance,
+                    Size = UDim2.new(1, 0, 0, 35),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Top"]
+                }):AddToTheme({BackgroundColor3 = 'Top'})
+
+                Library:Create("UICorner", {Name = "\0", Parent = Items["Top"].Instance, BottomLeftRadius = UDim.new(0, 0), BottomRightRadius = UDim.new(0, 0)})
+
+                Items["Title"] = Library:Create("TextLabel", {
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextSize = Library.FontSize,
+                    Parent = Items["Top"].Instance,
+                    Text = ESPPreview.Name,
+                    TextColor3 = Library.Theme["Text"],
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Position = UDim2.new(0, 12, 0, 0),
+                    Size = UDim2.new(1, -24, 1, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0
+                }):AddToTheme({TextColor3 = 'Text'})
+
+                Items["Preview"] = Library:Create("TextButton", {
+                    Name = "\0",
+                    Parent = Items["Holder"].Instance,
+                    Text = "",
+                    AutoButtonColor = false,
+                    Position = UDim2.new(0, 0, 0, 35),
+                    Size = UDim2.new(1, 0, 1, -71),
+                    BackgroundTransparency = 1,
+                    ClipsDescendants = true,
+                    BorderSizePixel = 0
+                })
+
+                Items["Viewport"] = Library:Create("ViewportFrame", {
+                    Name = "\0",
+                    Parent = Items["Preview"].Instance,
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    Ambient = Color3.fromRGB(200, 200, 200),
+                    LightColor = Color3.fromRGB(255, 255, 255),
+                    BorderSizePixel = 0
+                })
+
+                Items["Box"] = Library:Create("Frame", {Name = "\0", Parent = Items["Preview"].Instance, BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 2})
+                Library:Create("UIStroke", {Name = "\0", Parent = Items["Box"].Instance, Color = Library.Theme["Accent"], Thickness = 1}):AddToTheme({Color = 'Accent'})
+
+                local function MakeTag(Text, ThemeKey, AnchorY)
+                    return Library:Create("TextLabel", {
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextSize = Library.FontSize,
+                        Parent = Items["Preview"].Instance,
+                        Text = Text,
+                        TextColor3 = Library.Theme[ThemeKey],
+                        AnchorPoint = Vector2.new(0.5, AnchorY),
+                        Size = UDim2.fromOffset(200, 16),
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0,
+                        Visible = false,
+                        ZIndex = 2
+                    }):AddToTheme({TextColor3 = ThemeKey})
+                end
+
+                Items["Name"] = MakeTag(LocalPlayer.DisplayName, "Text", 1)
+                Items["Distance"] = MakeTag("[25m]", "Inactive Text", 0)
+
+                Items["HealthBg"] = Library:Create("Frame", {Name = "\0", Parent = Items["Preview"].Instance, BackgroundColor3 = Color3.fromRGB(20, 20, 20), BorderSizePixel = 0, Visible = false, ZIndex = 2})
+                Items["HealthFill"] = Library:Create("Frame", {Name = "\0", Parent = Items["HealthBg"].Instance, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.75), BackgroundColor3 = Color3.fromRGB(88, 255, 88), BorderSizePixel = 0, ZIndex = 3})
+
+                Items["Bottom"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["Holder"].Instance,
+                    AnchorPoint = Vector2.new(0, 1),
+                    Position = UDim2.fromScale(0, 1),
+                    Size = UDim2.new(1, 0, 0, 36),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Top"]
+                }):AddToTheme({BackgroundColor3 = 'Top'})
+
+                Library:Create("UICorner", {Name = "\0", Parent = Items["Bottom"].Instance, TopLeftRadius = UDim.new(0, 0), TopRightRadius = UDim.new(0, 0)})
+                Library:Create("UIPadding", {Name = "\0", Parent = Items["Bottom"].Instance, PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)})
+
+                ESPPreview.Items = Items
+            end
+
+            local Camera3D = Instance.new("Camera")
+            Camera3D.Parent = Items["Viewport"].Instance
+            Items["Viewport"].Instance.CurrentCamera = Camera3D
+
+            local Pivot = Vector3.new(0, 2, 0)
+            local Zoom, Yaw, Pitch = 6, math.rad(180), 0
+            local YawVelocity = 0
+            local Dragging, LastPosition = false, nil
+
+            local function SetupModel(Character)
+                if ESPPreview.Model then
+                    ESPPreview.Model:Destroy()
+                    ESPPreview.Model = nil
+                end
+
+                local Archivable = Character.Archivable
+                Character.Archivable = true
+                local Model = Character:Clone()
+                Character.Archivable = Archivable
+
+                local Root = Model and Model:FindFirstChild("HumanoidRootPart")
+                if not Root then
+                    return
+                end
+
+                for _, Value in Model:GetDescendants() do
+                    if Value:IsA("LuaSourceContainer") then
+                        Value:Destroy()
+                    elseif Value:IsA("BasePart") then
+                        Value.Anchored = true
+                    end
+                end
+
+                Model.PrimaryPart = Root
+                Model.Parent = Items["Viewport"].Instance
+                ESPPreview.Model = Model
+            end
+
+            local function LoadCharacter(Character)
+                task.spawn(function()
+                    if not Character:WaitForChild("HumanoidRootPart", 10) then
+                        return
+                    end
+
+                    local Deadline = os.clock() + 5
+                    while not LocalPlayer:HasAppearanceLoaded() and os.clock() < Deadline do
+                        task.wait(0.1)
+                    end
+                    task.wait(0.25)
+
+                    -- skip if respawned or unloaded while waiting
+                    if LocalPlayer.Character == Character and Items["Holder"].Instance.Parent then
+                        SetupModel(Character)
+                    end
+                end)
+            end
+
+            if LocalPlayer.Character then
+                LoadCharacter(LocalPlayer.Character)
+            end
+            Library:Connect(LocalPlayer.CharacterAdded, LoadCharacter)
+
+            Items["Preview"]:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    Dragging, LastPosition, YawVelocity = true, Input.Position, 0
+                end
+            end)
+
+            Library:Connect(UserInputService.InputEnded, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    Dragging = false
+                end
+            end)
+
+            Library:Connect(UserInputService.InputChanged, function(Input)
+                if not Dragging then
+                    return
+                end
+
+                if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+                    local Delta = Input.Position - LastPosition
+                    LastPosition = Input.Position
+
+                    Yaw -= math.rad(Delta.X * 0.7)
+                    Pitch = math.clamp(Pitch - math.rad(Delta.Y * 0.7), math.rad(-80), math.rad(80))
+                    YawVelocity = -Delta.X * 0.01
+                end
+            end)
+
+            Items["Preview"]:Connect("InputChanged", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseWheel then
+                    Zoom = math.clamp(Zoom - Input.Position.Z, 4, 20)
+                end
+            end)
+
+            -- screen rectangle of the model's bounding box inside the viewport
+            local function ProjectBounds(Model, Size)
+                local Center, Extents = Model:GetBoundingBox()
+                local TanHalf = math.tan(math.rad(Camera3D.FieldOfView) / 2)
+                local MinX, MinY, MaxX, MaxY = math.huge, math.huge, -math.huge, -math.huge
+
+                for X = -1, 1, 2 do
+                    for Y = -1, 1, 2 do
+                        for Z = -1, 1, 2 do
+                            local World = Center:PointToWorldSpace(Extents * Vector3.new(X, Y, Z) / 2)
+                            local Point = Camera3D.CFrame:PointToObjectSpace(World)
+                            local Depth = -Point.Z
+
+                            if Depth <= 0.1 then
+                                return nil
+                            end
+
+                            local ScreenX = Size.X / 2 + Point.X / (Depth * TanHalf) * (Size.Y / 2)
+                            local ScreenY = Size.Y / 2 - Point.Y / (Depth * TanHalf) * (Size.Y / 2)
+
+                            MinX, MaxX = math.min(MinX, ScreenX), math.max(MaxX, ScreenX)
+                            MinY, MaxY = math.min(MinY, ScreenY), math.max(MaxY, ScreenY)
+                        end
+                    end
+                end
+
+                return MinX, MinY, MaxX - MinX, MaxY - MinY
+            end
+
+            local function FollowWindow()
+                local Main = Window.Items.MainFrame.Instance
+                local Holder = Items["Holder"].Instance
+                local Visible = ESPPreview.Enabled and Window.IsOpen and Main.Visible
+
+                Holder.Visible = Visible
+                if not Visible then
+                    Dragging = false
+                    return false
+                end
+
+                local X = Main.Position.X.Offset + Main.AbsoluteSize.X + 10
+                if X + Holder.AbsoluteSize.X > Holder.Parent.AbsoluteSize.X then
+                    X = math.max(0, Main.Position.X.Offset - Holder.AbsoluteSize.X - 10)
+                end
+
+                Holder.Position = UDim2.fromOffset(X, Main.Position.Y.Offset)
+                return true
+            end
+
+            Library:Connect(RunService.RenderStepped, function(DeltaTime)
+                if not FollowWindow() then
+                    return
+                end
+
+                if not Dragging then
+                    if ESPPreview.Spinning then
+                        Yaw += math.rad(35) * DeltaTime
+                    else
+                        Yaw += YawVelocity
+                        YawVelocity *= 0.95
+                    end
+                end
+
+                Camera3D.CFrame = CFrame.lookAt(Pivot + Vector3.new(0, 0, Zoom), Pivot)
+
+                local Model = ESPPreview.Model
+                local X, Y, Width, Height
+                if Model and Model.PrimaryPart then
+                    Model:PivotTo(CFrame.new(Pivot) * CFrame.Angles(Pitch, Yaw, 0))
+                    X, Y, Width, Height = ProjectBounds(Model, Items["Viewport"].Instance.AbsoluteSize)
+                end
+
+                local Settings = ESPPreview.Settings
+                local HasRect = X ~= nil
+
+                Items["Box"].Instance.Visible = HasRect and Settings.Boxes
+                Items["Name"].Instance.Visible = HasRect and Settings.Names
+                Items["Distance"].Instance.Visible = HasRect and Settings.Distance
+                Items["HealthBg"].Instance.Visible = HasRect and Settings.Health
+
+                if HasRect then
+                    Items["Box"].Instance.Position = UDim2.fromOffset(X, Y)
+                    Items["Box"].Instance.Size = UDim2.fromOffset(Width, Height)
+                    Items["Name"].Instance.Position = UDim2.fromOffset(X + Width / 2, Y - 2)
+                    Items["Distance"].Instance.Position = UDim2.fromOffset(X + Width / 2, Y + Height + 2)
+                    Items["HealthBg"].Instance.Position = UDim2.fromOffset(X - 7, Y)
+                    Items["HealthBg"].Instance.Size = UDim2.fromOffset(3, Height)
+                end
+            end)
+
+            Library:Toggle({
+                Name = "Spin",
+                Flag = "ESPPreviewSpin",
+                Parent = Items["Bottom"],
+                Callback = function(Value)
+                    ESPPreview.Spinning = Value
+                end
+            })
+
+            function ESPPreview:SetVisibility(Bool)
+                ESPPreview.Enabled = Bool
+                FollowWindow()
+            end
+
+            function ESPPreview:SetText(Text)
+                Items["Title"].Instance.Text = tostring(Text)
+            end
+
+            function ESPPreview:SetSetting(Name, Value)
+                ESPPreview.Settings[Name] = Value
+            end
+
+            FollowWindow()
+
             Library.ESPPreviewObject = ESPPreview
             return ESPPreview
         end
@@ -4295,7 +4803,7 @@ local Library = {
                     end
                 })
 
-                ConfigsSection:Label({Name = "UI Bind"}):Keybind({Flag = "UIBind", Mode = "Toggle", Default = Enum.KeyCode.RightShift, Callback = function(Value)
+                ConfigsSection:Label({Name = "UI Bind"}):Keybind({Flag = "UIBind", NoList = true, Mode = "Toggle", Default = Enum.KeyCode.RightShift, Callback = function(Value)
                     Library.MenuKeybind = Flags["UIBind"].Key
                 end})
 
@@ -4310,11 +4818,8 @@ local Library = {
                 wm:SetVisibility(true)
                 local kb = Library:KeybindList({Name = "Keybinds"})
                 kb:SetVisibility(true)
-                local esp = Library:ESPPreview({Name = "ESP Preview"})
+                local esp = Target:ESPPreview({Name = "ESP Preview"})
                 esp:SetVisibility(true)
-
-                local uiBindEntry = kb:Add("UI Bind", "RightShift")
-                local aimEntry = kb:Add("Aimbot", "Mouse2")
 
                 ConfigsSection:Toggle({
                     Name = "Watermark",
