@@ -2268,28 +2268,29 @@ local Library = {
             return Line
         end
 
-        local function Box(Parent, X, Y, Width, Height, Radius)
+        local function Box(Parent, X, Y, Width, Height, Radius, ThemeKey)
             local Frame = Library:Create("Frame", {Name = "\0", Parent = Parent, Position = UDim2.fromOffset(X, Y), Size = UDim2.fromOffset(Width, Height), BackgroundTransparency = 1, BorderSizePixel = 0})
             Library:Create("UICorner", {Name = "\0", Parent = Frame.Instance, CornerRadius = UDim.new(0, Radius)})
-            Library:Create("UIStroke", {Name = "\0", Parent = Frame.Instance, Thickness = 1.5, Color = Library.Theme["Inactive Text"]}):AddToTheme({Color = "Inactive Text"})
+            Library:Create("UIStroke", {Name = "\0", Parent = Frame.Instance, Thickness = 1.5, Color = Library.Theme[ThemeKey or "Inactive Text"]}):AddToTheme({Color = ThemeKey or "Inactive Text"})
         end
 
         -- 18x18 row icons
         local Icons = {
             MenuScale = function(Parent)
-                Stroke(Parent, 5, 3, 5, 16)
-                Stroke(Parent, 2, 6, 5, 3)
-                Stroke(Parent, 8, 6, 5, 3)
-                Box(Parent, 11, 3, 5, 5, 3)
-                Box(Parent, 11, 11, 5, 5, 1)
+                Stroke(Parent, 9, 3, 9, 15, "Text")
+                Stroke(Parent, 5, 6, 9, 3, "Text")
+                Stroke(Parent, 13, 6, 9, 3, "Text")
+                Stroke(Parent, 5, 12, 9, 15, "Text")
+                Stroke(Parent, 13, 12, 9, 15, "Text")
             end,
             WindowScale = function(Parent)
                 Box(Parent, 6, 2, 10, 9, 2)
                 Box(Parent, 2, 7, 10, 9, 2)
             end,
             Preview = function(Parent)
-                Box(Parent, 6, 2, 6, 6, 3)
-                Box(Parent, 3, 11, 12, 6, 3)
+                Box(Parent, 1, 5, 16, 8, 4, "Text")
+                local Pupil = Library:Create("Frame", {Name = "\0", Parent = Parent, Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(4, 4), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Text"]}):AddToTheme({BackgroundColor3 = "Text"})
+                Library:Create("UICorner", {Name = "\0", Parent = Pupil.Instance, CornerRadius = UDim.new(1, 0)})
             end,
             Chat = function(Parent)
                 Box(Parent, 2, 2, 14, 11, 4)
@@ -2425,8 +2426,11 @@ local Library = {
                     if Bool then
                         Popup.Group.Visible = true
                     end
+                    if Bool then
+                        Popup.Group.BackgroundTransparency = 0.08
+                    end
                     local Info = TweenInfo.new(Bool and 0.22 or 0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-                    local Fade = TweenService:Create(Popup.Group, Info, {GroupTransparency = Bool and 0 or 1, BackgroundTransparency = Bool and 0.08 or 1})
+                    local Fade = TweenService:Create(Popup.Group, Info, {GroupTransparency = Bool and 0 or 1})
                     TweenService:Create(Popup.Scale, Info, {Scale = Bool and 1 or 0.96}):Play()
                     Fade.Completed:Once(function()
                         if Popup.Token == CurrentToken and not Bool then
@@ -2494,7 +2498,7 @@ local Library = {
                 for Index, Option in Scales do
                     local Entry = Options[Index]
                     if Entry and Entry.Instance then
-                        Entry.Instance.TextColor3 = (Option[2] == Current("MenuScale")) and Library.Theme.Accent or Library.Theme.Text
+                        Entry.Instance.TextColor3 = (Option[2] == Current("MenuScale")) and Library.Theme.Text or Library.Theme["Inactive Text"]
                     end
                 end
             end
@@ -2509,6 +2513,8 @@ local Library = {
                     HighlightFlyout()
                 end)
             end
+
+            HighlightFlyout()
 
             local FlyoutCloseToken = 0
 
@@ -2541,7 +2547,10 @@ local Library = {
                 Truncated(Button.Instance, Text, "Text", 15, UDim2.fromOffset(40, 0), UDim2.new(1, -100, 1, 0))
                 Values[Key] = Truncated(Button.Instance, "", "Inactive Text", 14, UDim2.new(1, -78, 0, 0), UDim2.new(0, 56, 1, 0))
                 Values[Key].Instance.TextXAlignment = Enum.TextXAlignment.Right
-                Chevron(Button.Instance, -6)
+                local RowArrow = Library:MakeArrow(Button.Instance)
+                RowArrow.Instance.AnchorPoint = Vector2.new(1, 0.5)
+                RowArrow.Instance.Position = UDim2.new(1, -8, 0.5, 0)
+                RowArrow.Instance.Rotation = 90
                 Button:Connect("MouseButton1Down", function()
                     OnClick()
                     Refresh()
