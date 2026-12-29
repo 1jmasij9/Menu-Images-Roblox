@@ -1,3 +1,5 @@
+-- made with ai dont come in discord and say we use ai we obv used it only for the ui Thx!!
+
 if getgenv().Library and getgenv().Library.Exit then
     getgenv().Library:Exit()
 end
@@ -8,6 +10,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
@@ -210,6 +213,39 @@ local Library = {
         })) or Font.fromEnum(Enum.Font.Gotham)
     end
 
+    local function MeasureText(Text, FontFace, Size)
+        local Params = Instance.new("GetTextBoundsParams")
+        Params.Text = Text
+        Params.Font = FontFace
+        Params.Size = Size
+        Params.Width = 10000
+
+        local Ok, Bounds = pcall(TextService.GetTextBoundsAsync, TextService, Params)
+        Params:Destroy()
+        return Ok and Bounds or nil
+    end
+
+    -- yields until the custom font is ready, otherwise AutomaticSize uses wrong widths
+    MeasureText("Preload", Library.Font, Library.FontSize)
+
+    -- sizes a text object from measured bounds, again whenever its text changes
+    Library.FitText = function(Self, Object, Padding)
+        local function Fit()
+            task.spawn(function()
+                local Text = Object.Text
+                local Bounds = MeasureText(Text, Object.FontFace, Object.TextSize)
+
+                if Bounds and Object.Text == Text then
+                    Object.AutomaticSize = Enum.AutomaticSize.None
+                    Object.Size = UDim2.new(0, math.ceil(Bounds.X) + Padding, Object.Size.Y.Scale, Object.Size.Y.Offset)
+                end
+            end)
+        end
+
+        Library:Connect(Object:GetPropertyChangedSignal("Text"), Fit)
+        Fit()
+    end
+
     Library.Exit = function(Self)
         for _, Connection in Library.Connections do
             Connection:Disconnect()
@@ -267,6 +303,13 @@ local Library = {
             end
 
             Data.Instance[Index] = Property
+        end
+
+        if Class == "TextLabel" and Properties.TextXAlignment == nil then
+            local Auto = Data.Instance.AutomaticSize
+            if Auto == Enum.AutomaticSize.X or Auto == Enum.AutomaticSize.XY then
+                Data.Instance.TextXAlignment = Enum.TextXAlignment.Left
+            end
         end
 
         return setmetatable(Data, Library)
@@ -1592,6 +1635,8 @@ local Library = {
                     AutomaticSize = Enum.AutomaticSize.X
                 }):AddToTheme({TextColor3 = 'Text'})
 
+                Library:FitText(Items["KeyButton"].Instance, 24)
+
                 Items["Icon"] = Library:Create("ImageLabel", {
                     Name = "\0",
                     Parent = Items["KeyButton"].Instance,
@@ -2063,31 +2108,30 @@ local Library = {
             local Items = { } do
                 Items["Watermark"] = Library:MakePanel(Library.Holder.Instance, 12)
                 local Panel = Items["Watermark"].Instance
-                Panel.Size = UDim2.fromOffset(0, 46)
+                Panel.Size = UDim2.fromOffset(0, 54)
                 Panel.AutomaticSize = Enum.AutomaticSize.X
                 Items["Watermark"]:MakeDraggable()
 
-                Library:Create("UIPadding", {Name = "\0", Parent = Panel, PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 14)})
-                Library:Create("UIListLayout", {Name = "\0", Parent = Panel, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder})
+                Library:Create("UIPadding", {Name = "\0", Parent = Panel, PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 14)})
+                Library:Create("UIListLayout", {Name = "\0", Parent = Panel, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder})
 
-                Items["Logo"] = Library:Create("ImageLabel", {Name = "\0", Parent = Panel, Image = Watermark.Logo, Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 1})
+                Items["Logo"] = Library:Create("ImageLabel", {Name = "\0", Parent = Panel, Image = Watermark.Logo, Size = UDim2.fromOffset(38, 38), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 1})
                 Library:Create("UICorner", {Name = "\0", Parent = Items["Logo"].Instance, CornerRadius = UDim.new(1, 0)})
 
                 Items["Title"] = Library:MakeText(Panel, Watermark.Name, "Text", 17)
                 Items["Title"].Instance.Size = UDim2.new(0, 0, 1, 0)
-                Items["Title"].Instance.AutomaticSize = Enum.AutomaticSize.X
                 Items["Title"].Instance.LayoutOrder = 2
+                Library:FitText(Items["Title"].Instance, 0)
 
-                Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.fromOffset(1, 26), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Hovered Element"], LayoutOrder = 3}):AddToTheme({BackgroundColor3 = 'Hovered Element'})
+                Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.fromOffset(1, 28), BorderSizePixel = 0, BackgroundTransparency = 0.75, BackgroundColor3 = Library.Theme["Inactive Text"], LayoutOrder = 3}):AddToTheme({BackgroundColor3 = 'Inactive Text'})
 
-                Items["Stats"] = Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 4})
-                Library:Create("UIListLayout", {Name = "\0", Parent = Items["Stats"].Instance, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder})
+                Items["Stats"] = Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.new(0, 84, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 4})
+                Library:Create("UIListLayout", {Name = "\0", Parent = Items["Stats"].Instance, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder})
 
                 for Order, Key in { "FPS", "Ping" } do
                     Items[Key] = Library:MakeText(Items["Stats"].Instance, "", "Text", 15)
                     Items[Key].Instance.RichText = true
-                    Items[Key].Instance.Size = UDim2.fromOffset(0, 17)
-                    Items[Key].Instance.AutomaticSize = Enum.AutomaticSize.X
+                    Items[Key].Instance.Size = UDim2.new(1, 0, 0, 17)
                     Items[Key].Instance.LayoutOrder = Order
                 end
 
@@ -2303,8 +2347,8 @@ local Library = {
                     AnchorPoint = Vector2.new(0, 0.5),
                     Image = Window.Logo,
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, 12, 0.5, 0),
-                    Size = UDim2.fromOffset(32, 32),
+                    Position = UDim2.new(0, 10, 0.5, 0),
+                    Size = UDim2.fromOffset(40, 40),
                     BorderSizePixel = 0
                 })
                 Library:Create("UICorner", {Name = "\0", Parent = Items["Logo"].Instance, CornerRadius = UDim.new(1, 0)})
@@ -2316,10 +2360,10 @@ local Library = {
                     Parent = Items["Top"].Instance,
                     TextColor3 = Library.Theme["Text"],
                     Text = Window.Name,
-                    AnchorPoint = Vector2.new(0.5, 0.5),
-                    Size = UDim2.new(0, 0, 0, 15),
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Size = UDim2.new(0, 0, 0, 20),
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0.5, 10, 0.5, -2),
+                    Position = UDim2.new(0, 58, 0.5, 0),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundColor3 = Library.Theme["Text"]
@@ -4709,12 +4753,6 @@ local Library = {
                         if esp and esp.SetVisibility then esp:SetVisibility(Value) end
                     end
                 })
-
-                local ESPSection = SettingsPage:Section({Name = "ESP Preview", Side = 1})
-                ESPSection:Toggle({Name = "Boxes", Flag = "ESPBoxes", Default = false, Callback = function(v) esp:SetSetting("Boxes", v) end})
-                ESPSection:Toggle({Name = "Names", Flag = "ESPNames", Default = false, Callback = function(v) esp:SetSetting("Names", v) end})
-                ESPSection:Toggle({Name = "Health", Flag = "ESPHealth", Default = false, Callback = function(v) esp:SetSetting("Health", v) end})
-                ESPSection:Toggle({Name = "Distance", Flag = "ESPDistance", Default = false, Callback = function(v) esp:SetSetting("Distance", v) end})
 
                 Library:GetConfigsList(ConfigsDropdown)
             end
