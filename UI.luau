@@ -56,7 +56,7 @@ local Library = {
         Configs = "/Configs"
     },
 
-    FontSize = 17,
+    FontSize = 14,
 
     Animation = {
         Time = 0.3,
@@ -192,33 +192,9 @@ local Library = {
 
     Library.Theme = Themes.Preset
 
-    local CustomFont = { } do
-        function CustomFont:New(Name, Weight, Style, Data)
-            if not isfile(Data.Id) then
-                writefile(Data.Id, game:HttpGet(Data.Url))
-            end
-
-            local Data = {
-                name = Name,
-                faces = {
-                    {
-                        name = Name,
-                        weight = Weight,
-                        style = Style,
-                        assetId = getcustomasset(Data.Id)
-                    }
-                }
-            }
-
-            writefile(`{Library.Directory .. Library.Folders.Assets}/{Name}.font`, HttpService:JSONEncode(Data))
-            return Font.new(getcustomasset(`{Library.Directory .. Library.Folders.Assets}/{Name}.font`))
-        end
-
-        Library.Font = (isfile and writefile and getcustomasset and CustomFont:New("Figtree", 400, "Regular", {
-            Id = "Figtree",
-            Url = "https://github.com/sametexe001/luas/raw/refs/heads/main/fonts/Figtree-SemiBold.ttf"
-        })) or Font.fromEnum(Enum.Font.Gotham)
-    end
+    local GothamFamily = "rbxasset://fonts/families/GothamSSm.json"
+    Library.Font = Font.new(GothamFamily, Enum.FontWeight.Medium)
+    Library.FontBold = Font.new(GothamFamily, Enum.FontWeight.Bold)
 
     local function MeasureText(Text, FontFace, Size)
         local Params = Instance.new("GetTextBoundsParams")
@@ -2043,6 +2019,14 @@ local Library = {
             return Panel
         end
 
+        Library.MakeArrow = function(Self, Parent)
+            local Arrow = Library:Create("Frame", {Name = "\0", Parent = Parent, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(8, 12), BackgroundTransparency = 1, BorderSizePixel = 0})
+            for _, Stroke in { {4, 45}, {8, -45} } do
+                Library:Create("Frame", {Name = "\0", Parent = Arrow.Instance, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(4, Stroke[1]), Size = UDim2.fromOffset(7, 1), Rotation = Stroke[2], BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Inactive Text"]}):AddToTheme({BackgroundColor3 = 'Inactive Text'})
+            end
+            return Arrow
+        end
+
         Library.MakeText = function(Self, Parent, Text, ThemeKey, TextSize)
             local Label = Library:Create("TextLabel", {
                 Name = "\0",
@@ -2144,36 +2128,35 @@ local Library = {
             local Items = { } do
                 Items["Watermark"] = Library:MakePanel(Library.Holder.Instance, 12)
                 local Panel = Items["Watermark"].Instance
-                Panel.Size = UDim2.fromOffset(0, 46)
+                Panel.Size = UDim2.fromOffset(0, 38)
                 Panel.AutomaticSize = Enum.AutomaticSize.X
                 Items["Watermark"]:MakeDraggable()
 
-                Library:Create("UIPadding", {Name = "\0", Parent = Panel, PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 6)})
+                Library:Create("UIPadding", {Name = "\0", Parent = Panel, PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
                 Library:Create("UIListLayout", {Name = "\0", Parent = Panel, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder})
 
-                Items["Logo"] = Library:Create("ImageLabel", {Name = "\0", Parent = Panel, Image = Watermark.Logo, Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 1})
+                Items["Logo"] = Library:Create("ImageLabel", {Name = "\0", Parent = Panel, Image = Watermark.Logo, Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 1})
                 Library:Create("UICorner", {Name = "\0", Parent = Items["Logo"].Instance, CornerRadius = UDim.new(1, 0)})
 
-                local Titles = Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 2})
-                Library:Create("UIListLayout", {Name = "\0", Parent = Titles.Instance, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder})
-                Items["Title"] = Library:MakeText(Titles.Instance, Watermark.Name, "Text", 15)
-                Items["Title"].Instance.Size = UDim2.fromOffset(0, 18)
-                Items["Title"].Instance.LayoutOrder = 1
+                Items["Title"] = Library:MakeText(Panel, Watermark.Name, "Text", 14)
+                Items["Title"].Instance.FontFace = Library.FontBold
+                Items["Title"].Instance.Size = UDim2.new(0, 0, 1, 0)
+                Items["Title"].Instance.LayoutOrder = 2
                 Library:FitText(Items["Title"].Instance, 0)
-                Items["Game"] = Library:MakeText(Titles.Instance, "", "Inactive Text", 13)
-                Items["Game"].Instance.Size = UDim2.fromOffset(0, 15)
-                Items["Game"].Instance.LayoutOrder = 2
+
+                Items["Game"] = Library:MakeText(Panel, "", "Inactive Text", 13)
+                Items["Game"].Instance.Size = UDim2.new(0, 0, 1, 0)
+                Items["Game"].Instance.LayoutOrder = 4
+                Items["Game"].Instance.TextTruncate = Enum.TextTruncate.AtEnd
+                Library:Create("UISizeConstraint", {Name = "\0", Parent = Items["Game"].Instance, MaxSize = Vector2.new(220, math.huge)})
                 Library:FitText(Items["Game"].Instance, 0)
                 Library:BindGameName(Items["Game"].Instance)
 
                 Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.fromOffset(1, 28), BorderSizePixel = 0, BackgroundTransparency = 0.75, BackgroundColor3 = Library.Theme["Inactive Text"], LayoutOrder = 3}):AddToTheme({BackgroundColor3 = 'Inactive Text'})
 
-                for Order, Stat in { {"FPS", 58}, {"Ping", 54} } do
+                for Order, Stat in { {"FPS", 56}, {"Ping", 48} } do
                     local Key, Width = Stat[1], Stat[2]
-                    if Order > 1 then
-                        Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.fromOffset(1, 14), BorderSizePixel = 0, BackgroundTransparency = 0.8, BackgroundColor3 = Library.Theme["Inactive Text"], LayoutOrder = 2 + Order * 2}):AddToTheme({BackgroundColor3 = 'Inactive Text'})
-                    end
-                    Items[Key] = Library:MakeText(Panel, "", "Text", 14)
+                    Items[Key] = Library:MakeText(Panel, "", "Text", 13)
                     Items[Key].Instance.RichText = true
                     Items[Key].Instance.TextXAlignment = Enum.TextXAlignment.Center
                     Items[Key].Instance.Size = UDim2.new(0, Width, 1, 0)
@@ -2254,14 +2237,14 @@ local Library = {
             local Items = { } do
                 local vp = getViewport()
                 local small = isSmallScreen()
-                local defaultW = small and 520 or math.clamp(math.floor(vp.X * 0.46), 540, 680)
-                local defaultH = small and 340 or math.clamp(math.floor(vp.Y * 0.54), 360, 460)
+                local defaultW = small and 520 or math.clamp(math.floor(vp.X * 0.404), 600, 780)
+                local defaultH = small and 340 or math.clamp(math.floor(vp.Y * 0.533), 400, 575)
 
                 Items["MainFrame"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Library.Holder.Instance,
                     AnchorPoint = Vector2.new(0, 0),
-                    BackgroundTransparency = 0.10000000149011612,
+                    BackgroundTransparency = 0.03,
                     Position = UDim2.new(0, math.floor((vp.X - defaultW) / 2), 0, math.floor((vp.Y - defaultH) / 2)),
                     Size = UDim2.new(0, defaultW, 0, defaultH),
                     ClipsDescendants = true,
@@ -2352,7 +2335,7 @@ local Library = {
                     Name = "\0",
                     Parent = Items["MainFrame"].Instance,
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(0, 170, 1, 0),
+                    Size = UDim2.new(0, 200, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Text"]
                 })
@@ -2401,10 +2384,11 @@ local Library = {
                 Items["Title"] = Library:MakeText(Items["Top"].Instance, Window.Name, "Text", 17)
                 Items["Title"].Instance.Position = UDim2.fromOffset(56, 11)
                 Items["Title"].Instance.Size = UDim2.new(1, -62, 0, 20)
+                Items["Title"].Instance.FontFace = Library.FontBold
                 Items["Title"].Instance.TextScaled = true
-                Library:Create("UITextSizeConstraint", {Name = "\0", Parent = Items["Title"].Instance, MaxTextSize = 17})
+                Library:Create("UITextSizeConstraint", {Name = "\0", Parent = Items["Title"].Instance, MaxTextSize = 16})
 
-                Items["Game"] = Library:MakeText(Items["Top"].Instance, "", "Inactive Text", 14)
+                Items["Game"] = Library:MakeText(Items["Top"].Instance, "", "Inactive Text", 12)
                 Items["Game"].Instance.Position = UDim2.fromOffset(56, 32)
                 Items["Game"].Instance.Size = UDim2.new(1, -62, 0, 16)
                 Items["Game"].Instance.TextTruncate = Enum.TextTruncate.AtEnd
@@ -2440,8 +2424,8 @@ local Library = {
                     Name = "\0",
                     Parent = Items["MainFrame"].Instance,
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, 170, 0, 0),
-                    Size = UDim2.new(1, -170, 0, 60),
+                    Position = UDim2.new(0, 200, 0, 0),
+                    Size = UDim2.new(1, -200, 0, 60),
                     BorderSizePixel = 0
                 })
 
@@ -2506,8 +2490,8 @@ local Library = {
                     Name = "\0",
                     Parent = Items["MainFrame"].Instance,
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, 170, 0, 60),
-                    Size = UDim2.new(1, -170, 1, -60),
+                    Position = UDim2.new(0, 200, 0, 60),
+                    Size = UDim2.new(1, -200, 1, -60),
                     BorderSizePixel = 0
                 })
 
@@ -2843,7 +2827,7 @@ local Library = {
                 Library:Create("UIListLayout", {
                     Name = "\0",
                     Parent = Items["Content"].Instance,
-                    Padding = UDim.new(0, 6),
+                    Padding = UDim.new(0, 9),
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
 
@@ -3518,16 +3502,8 @@ local Library = {
                     AutomaticSize = Enum.AutomaticSize.X
                 }):AddToTheme({TextColor3 = 'Text'})
 
-                Items["Icon"] = Library:Create("ImageLabel", {
-                    Name = "\0",
-                    Parent = Items["RealDropdown"].Instance,
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Image = "rbxassetid://125099720033465",
-                    BackgroundTransparency = 1,
-                    Position = UDim2.new(1, -8, 0.5, 0),
-                    Size = UDim2.new(0, 16, 0, 16),
-                    BorderSizePixel = 0
-                })
+                Items["Icon"] = Library:MakeArrow(Items["RealDropdown"].Instance)
+                Items["Icon"].Instance.Rotation = 90
 
                 Items["RealDropdown"]:OnHover(function()
                     Items["RealDropdown"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]})
@@ -3856,7 +3832,7 @@ local Library = {
 
                     Library.OpenFrames[Dropdown] = Dropdown
                 else
-                    Items["Icon"]:Tween({Rotation = 0})
+                    Items["Icon"]:Tween({Rotation = 90})
                     Items["OptionHolder"]:Tween({Position = UDim2.new(0, RealDropdown.AbsolutePosition.X, 0, RealDropdown.AbsolutePosition.Y + RealDropdown.AbsoluteSize.Y - 10 + GuiInset)})
                     Items["OptionHolder"]:FadeDescendants(false, function()
                         OptionHolder.Parent = Library.UnusedHolder.Instance
@@ -4258,9 +4234,9 @@ local Library = {
                 Items["Title"].Instance.Position = UDim2.fromOffset(14, 0)
                 Items["Title"].Instance.Size = UDim2.new(1, -28, 1, 0)
 
-                Library:Create("Frame", {Name = "\0", Parent = Header.Instance, Position = UDim2.new(0, 12, 1, -1), Size = UDim2.new(1, -24, 0, 1), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Hovered Element"]}):AddToTheme({BackgroundColor3 = 'Hovered Element'})
+                Items["Divider"] = Library:Create("Frame", {Name = "\0", Parent = Header.Instance, Visible = false, Position = UDim2.new(0, 12, 1, -1), Size = UDim2.new(1, -24, 0, 1), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Hovered Element"]}):AddToTheme({BackgroundColor3 = 'Hovered Element'})
 
-                Items["Content"] = Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 2})
+                Items["Content"] = Library:Create("Frame", {Name = "\0", Parent = Panel, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 2, Visible = false})
                 Library:Create("UIPadding", {Name = "\0", Parent = Items["Content"].Instance, PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14)})
                 Library:Create("UIListLayout", {Name = "\0", Parent = Items["Content"].Instance, SortOrder = Enum.SortOrder.LayoutOrder})
 
@@ -4271,6 +4247,15 @@ local Library = {
             local RowHeight = 18
             local RowSlot = RowHeight + 6
             local Slide = 14
+
+            local function Refresh()
+                local Any = false
+                for _, Entry in KeybindList.Keys do
+                    Any = Any or Entry.Active
+                end
+                Items["Content"].Instance.Visible = Any
+                Items["Divider"].Instance.Visible = Any
+            end
 
             -- rows stay hidden until SetStatus(true)
             function KeybindList:Add(Name, Key)
@@ -4326,6 +4311,11 @@ local Library = {
                     end
 
                     Entry.Active = Bool
+                    if Bool then
+                        Refresh()
+                    else
+                        task.delay(0.4, Refresh)
+                    end
 
                     if Bool then
                         Row.Instance.Visible = true
@@ -4771,14 +4761,6 @@ local Library = {
             end)
         end
 
-        local function MakeArrow(Parent)
-            local Arrow = Library:Create("Frame", {Name = "\0", Parent = Parent, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(8, 12), BackgroundTransparency = 1, BorderSizePixel = 0})
-            for _, Stroke in { {4, 45}, {8, -45} } do
-                Library:Create("Frame", {Name = "\0", Parent = Arrow.Instance, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(4, Stroke[1]), Size = UDim2.fromOffset(7, 1), Rotation = Stroke[2], BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Inactive Text"]}):AddToTheme({BackgroundColor3 = 'Inactive Text'})
-            end
-            return Arrow
-        end
-
         Library.MakeCloseButton = function(Self, Parent, Callback)
             local Button = Library:Create("TextButton", {Name = "\0", Text = "", AutoButtonColor = false, Parent = Parent, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, BorderSizePixel = 0})
             for _, Angle in { 45, -45 } do
@@ -5042,7 +5024,7 @@ local Library = {
             local Card = Library:Create("TextButton", {Name = "\0", Text = "", AutoButtonColor = false, Parent = Side, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -16, 0, 52), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Inline"]}):AddToTheme({BackgroundColor3 = 'Inline'})
             Library:Create("UICorner", {Name = "\0", Parent = Card.Instance, CornerRadius = UDim.new(0, 10)})
             MakeProfile(Card.Instance)
-            MakeArrow(Card.Instance)
+            Library:MakeArrow(Card.Instance)
 
             local Info = TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
@@ -5123,19 +5105,10 @@ local Library = {
                 Library:Create("Frame", {Name = "\0", Parent = Slot.Instance, Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -28, 0, 1), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Hovered Element"]}):AddToTheme({BackgroundColor3 = 'Hovered Element'})
             end
 
+            Library:Create("UIPadding", {Name = "\0", Parent = Header.Instance, PaddingLeft = UDim.new(0, 6)})
             MakeDivider(2)
-            local Plan = Library:Create("Frame", {Name = "\0", Parent = Menu.Group, Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 3})
-            local PlanName = Library:MakeText(Plan.Instance, "Subscription", "Inactive Text", 14)
-            PlanName.Instance.Position = UDim2.fromOffset(14, 0)
-            PlanName.Instance.Size = UDim2.new(0, 90, 1, 0)
-            local PlanDays = Library:MakeText(Plan.Instance, `{Library.Subscription.DaysLeft} days left`, "Accent", 14)
-            PlanDays.Instance.Position = UDim2.new(1, -124, 0, 0)
-            PlanDays.Instance.Size = UDim2.new(0, 110, 1, 0)
-            PlanDays.Instance.TextXAlignment = Enum.TextXAlignment.Right
-            table.insert(Library.DaysLabels, PlanDays.Instance)
-            MakeDivider(4)
 
-            local function MakeRow(Order, Text, Value, Callback)
+            local function MakeRow(Order, Text, Value, Callback, HasArrow)
                 local Row = Library:Create("TextButton", {Text = "", AutoButtonColor = false, Name = "\0", Parent = Menu.Group, Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = Order, BackgroundColor3 = Library.Theme["Hovered Element"]}):AddToTheme({BackgroundColor3 = 'Hovered Element'})
                 local Label = Library:MakeText(Row.Instance, Text, "Text", 14)
                 Label.Instance.Position = UDim2.fromOffset(14, 0)
@@ -5144,7 +5117,9 @@ local Library = {
                 Current.Instance.Position = UDim2.new(1, -90, 0, 0)
                 Current.Instance.Size = UDim2.new(0, 60, 1, 0)
                 Current.Instance.TextXAlignment = Enum.TextXAlignment.Right
-                MakeArrow(Row.Instance)
+                if HasArrow then
+                    Library:MakeArrow(Row.Instance)
+                end
 
                 Row:OnHover(function()
                     Row.Instance.BackgroundTransparency = 0
@@ -5173,7 +5148,7 @@ local Library = {
                 local Row, Current = MakeRow(Order, Text, Choices[1], function()
                     CloseSubmenus(Entry)
                     Entry.Flyout:SetOpen(not Entry.Flyout.IsOpen)
-                end)
+                end, true)
                 Entry = { Row = Row, Flyout = MakeFlyout(130, Vector2.new(0, 0)) }
                 Submenus[Text] = Entry
 
@@ -5218,19 +5193,31 @@ local Library = {
             end)
             MakeDivider(7)
 
-            local function SetState(Label, On)
-                local Key = On and "Accent" or "Inactive Text"
-                Library.ThemeMap[Label].Properties = { TextColor3 = Key }
-                Label.TextColor3 = Library.Theme[Key]
-                Label.Text = On and "On" or "Off"
+            local function MakeSwitchRow(Order, Text, Callback)
+                local Row = MakeRow(Order, Text, "", Callback, false)
+                local Track = Library:Create("Frame", {Name = "\0", Parent = Row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 16), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Element"]}):AddToTheme({BackgroundColor3 = 'Element'})
+                Library:Create("UICorner", {Name = "\0", Parent = Track.Instance, CornerRadius = UDim.new(1, 0)})
+                local Knob = Library:Create("Frame", {Name = "\0", Parent = Track.Instance, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(10, 10), BorderSizePixel = 0, BackgroundColor3 = Library.Theme["Inactive Text"]}):AddToTheme({BackgroundColor3 = 'Inactive Text'})
+                Library:Create("UICorner", {Name = "\0", Parent = Knob.Instance, CornerRadius = UDim.new(1, 0)})
+
+                local State = false
+                return function(On)
+                    if State == On then
+                        return
+                    end
+                    State = On
+                    local Key = On and "Accent" or "Inactive Text"
+                    Library.ThemeMap[Knob.Instance].Properties = { BackgroundColor3 = Key }
+                    Knob:Tween({Position = UDim2.fromOffset(On and 17 or 3, 3), BackgroundColor3 = Library.Theme[Key]})
+                end
             end
 
-            local _, PreviewState = MakeRow(8, "ESP Preview", "Off", function()
+            local SetPreviewState = MakeSwitchRow(8, "ESP Preview", function()
                 CloseSubmenus()
                 local Preview = Window:ESPPreview()
                 Preview:SetVisibility(not Preview.Enabled)
             end)
-            local _, ChatState = MakeRow(9, "Chat", "Off", function()
+            local SetChatState = MakeSwitchRow(9, "Chat", function()
                 CloseSubmenus()
                 local Chat = Library:ChatPanel(Window)
                 Chat.Enabled = not Chat.Enabled
@@ -5276,8 +5263,8 @@ local Library = {
                     return
                 end
                 local Preview, Chat = Library.ESPPreviewObject, Library.ChatObject
-                SetState(PreviewState, Preview ~= nil and Preview.Enabled)
-                SetState(ChatState, Chat ~= nil and Chat.Enabled)
+                SetPreviewState(Preview ~= nil and Preview.Enabled)
+                SetChatState(Chat ~= nil and Chat.Enabled)
                 local Origin = Library.Holder.Instance.AbsolutePosition
                 local Screen = Library.Holder.Instance.AbsoluteSize
                 local Offset = Card.Instance.AbsolutePosition - Origin
