@@ -427,9 +427,9 @@ local Library = {
             local ScreenSize = Gui.Parent.AbsoluteSize
             local GuiSize = Gui.AbsoluteSize
             local MaxX = math.max(0, ScreenSize.X - GuiSize.X)
-            local MaxY = math.max(0, ScreenSize.Y - GuiSize.Y)
+            local MaxY = math.max(0, ScreenSize.Y - 60)
 
-            NewX = math.clamp(NewX, 0, MaxX)
+            NewX = math.clamp(NewX, -math.max(0, GuiSize.X - 80), MaxX)
             NewY = math.clamp(NewY, 0, MaxY)
     
             Self:Tween({Position = UDim2.new(0, NewX, 0, NewY)}, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
@@ -483,7 +483,7 @@ local Library = {
         local StartPosition = nil
         local StartSize = nil
 
-        local EdgeThickness = 8
+        local EdgeThickness = 6
         local MinX, MinY = Minimum.X, Minimum.Y
 
         local MakeEdge = function(Name, Position, Size)
@@ -2099,6 +2099,7 @@ local Library = {
 
             Watermark:Center()
             Self.Watermark = Watermark
+            Library.WatermarkInstance = Watermark
 
             return setmetatable(Watermark, Library)
         end
@@ -2118,8 +2119,8 @@ local Library = {
             local Items = { } do
                 local vp = getViewport()
                 local small = isSmallScreen()
-                local defaultW = small and math.clamp(math.floor(vp.X * 0.92), 320, 760) or math.clamp(math.floor(vp.X * 0.72), 560, 920)
-                local defaultH = small and math.clamp(math.floor(vp.Y * 0.78), 260, 560) or math.clamp(math.floor(vp.Y * 0.72), 420, 640)
+                local defaultW = small and math.clamp(math.floor(vp.X * 0.88), 320, 700) or math.clamp(math.floor(vp.X * 0.58), 560, 860)
+                local defaultH = small and math.clamp(math.floor(vp.Y * 0.68), 240, 500) or math.clamp(math.floor(vp.Y * 0.62), 380, 600)
 
                 Items["MainFrame"] = Library:Create("Frame", {
                     Name = "\0",
@@ -4209,8 +4210,10 @@ local Library = {
                     Flag = "Watermark",
                     Default = false,
                     Callback = function(Value)
-                        local wm = (Library and Library.Watermark) or (Self and Self.Watermark)
-                        if wm then wm:SetVisibility(Value) end
+                        local wm = Library.WatermarkInstance
+                        if wm and type(wm) == "table" and wm.SetVisibility then
+                            wm:SetVisibility(Value)
+                        end
                     end
                 })
 
