@@ -2870,7 +2870,7 @@ local Library = {
                         end
 
                         if not Found then
-                            Hide(Section.Items.Section.Instance)
+                            Hide(Section.Slot)
                         end
                     end
                 end
@@ -3357,6 +3357,8 @@ local Library = {
             local DragThreshold = 6
             local LayoutFile = Library.Directory .. "/Layout_" .. tostring(game.PlaceId) .. ".json"
             local Held -- nil, or the state of the section under the pointer
+            local GlideSpeed = 18 -- higher is snappier; 18 settles in about 0.2s
+            local GlideUntil = 0
 
             local function IsInside(Object, Point)
                 local Position, Size = Object.AbsolutePosition, Object.AbsoluteSize
@@ -3366,7 +3368,7 @@ local Library = {
 
             local function Renumber(Column)
                 for Index, Section in Column do
-                    Section.Items.Section.Instance.LayoutOrder = Index * 2 -- odd numbers are for the placeholder
+                    Section.Slot.LayoutOrder = Index * 2 -- odd numbers are for the placeholder
                 end
             end
 
@@ -3387,11 +3389,13 @@ local Library = {
                 table.insert(Column, math.clamp(Index, 1, #Column + 1), Section)
                 table.insert(Page.Sections, Section)
                 Section.Page, Section.Side = Page, Side
+                Section.LastPosition, Section.Offset = nil, Vector2.new(0, 0)
 
-                local Frame = Section.Items.Section.Instance
-                Frame.Position = UDim2.new()
-                Frame.Size = UDim2.new(1, 0, 0, 50)
-                Frame.Parent = Page.ColumnsData[Side].Instance
+                local Slot = Section.Slot
+                Section.Items.Section.Instance.Position = UDim2.new()
+                Slot.Position = UDim2.new()
+                Slot.Size = UDim2.new(1, 0, 0, Slot.Size.Y.Offset)
+                Slot.Parent = Page.ColumnsData[Side].Instance
                 Renumber(Column)
             end
 
@@ -3405,6 +3409,11 @@ local Library = {
                 local Count = (Page.Window.LayoutKeys[Base] or 0) + 1
                 Page.Window.LayoutKeys[Base] = Count
                 Section.LayoutKey = Count > 1 and (Base .. "#" .. Count) or Base
+
+                local Frame = Section.Items.Section.Instance
+                local Slot = Library:Create("Frame", {Name = "\0", Parent = Frame.Parent, Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1, BorderSizePixel = 0}).Instance
+                Frame.Parent = Slot
+                Section.Slot, Section.Offset = Slot, Vector2.new(0, 0)
 
                 table.insert(Page.Sections, Section)
                 table.insert(Page.Columns[Section.Side], Section)
@@ -3487,6 +3496,7 @@ local Library = {
                 local Section = Held.Section
                 local Window = Section.Page.Window
                 local Frame = Section.Items.Section.Instance
+                local Slot = Section.Slot
 
                 Window:ClearSearch()
                 for _, Open in Library.OpenFrames do
@@ -3499,7 +3509,7 @@ local Library = {
                 Held.Grab = Held.Start - Frame.AbsolutePosition
                 Held.Height = Frame.AbsoluteSize.Y / Window.Scale
 
-                local Placeholder = Library:Create("Frame", {Name = "\0", Parent = Frame.Parent, Size = UDim2.new(1, 0, 0, Held.Height), LayoutOrder = Frame.LayoutOrder, BorderSizePixel = 0, BackgroundTransparency = 1}).Instance
+                local Placeholder = Library:Create("Frame", {Name = "\0", Parent = Slot.Parent, Size = UDim2.new(1, 0, 0, Held.Height), LayoutOrder = Slot.LayoutOrder, BorderSizePixel = 0, BackgroundTransparency = 1}).Instance
                 Library:Create("UICorner", {Name = "\0", Parent = Placeholder})
                 Library:Create("UIStroke", {Name = "\0", Parent = Placeholder, Color = Library.Theme.Accent, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
                 Held.Placeholder = Placeholder
@@ -3508,10 +3518,11 @@ local Library = {
                 local Width = Frame.AbsoluteSize.X / Window.Scale
                 local Group = Library:Create("CanvasGroup", {Name = "\0", Parent = Library.PopupHolder.Instance, Size = UDim2.fromOffset(Width + 2, Held.Height + 2), BackgroundTransparency = 1, BorderSizePixel = 0}).Instance
                 Library:Create("UIScale", {Name = "\0", Parent = Group, Scale = Window.Scale})
-                Held.Group, Held.Faded = Group, false
-                Frame.Position = UDim2.fromOffset(1, 1) -- room for the section's outline
-                Frame.Size = UDim2.fromOffset(Width, 50)
-                Frame.Parent = Group
+                Held.Group, Held.Faded, Held.Width = Group, false, Width
+                Frame.Position = UDim2.new()
+                Slot.Position = UDim2.fromOffset(1, 1) -- room for the section's outline
+                Slot.Size = UDim2.fromOffset(Width, Held.Height)
+                Slot.Parent = Group
             end
 
             local function Finish(Commit)
@@ -3537,6 +3548,8 @@ local Library = {
                 local Target = Commit and State.Target
 
                 State.Placeholder:Destroy()
+                local ReleasedAt = Section.Items.Section.Instance.AbsolutePosition
+                GlideUntil = os.clock() + 0.6
 
                 if Target then
                     Place(Section, Target.Page, Target.Side, Target.Index)
@@ -3553,6 +3566,9 @@ local Library = {
                 end
 
                 State.Group:Destroy()
+                if Section.Page.Active then
+                    Section.DropFrom = ReleasedAt
+                end
             end
 
             local function Update(DeltaTime)
@@ -3615,7 +3631,8 @@ local Library = {
                 local Content = Window.Items.Content.Instance
 
                 if Page and Settled and IsInside(Content, Point) then
-                    local Side = Point.X < Content.AbsolutePosition.X + Content.AbsoluteSize.X / 2 and 1 or 2
+                    local Middle = Point.X - Held.Grab.X + Held.Width * Window.Scale / 2
+                    local Side = Middle < Content.AbsolutePosition.X + Content.AbsoluteSize.X / 2 and 1 or 2
                     local Scroller = Page.ColumnsData[Side].Instance
 
                     -- scroll long columns while holding near an edge
@@ -3631,7 +3648,7 @@ local Library = {
                             continue
                         end
 
-                        local Other = Section.Items.Section.Instance
+                        local Other = Section.Slot
                         if Point.Y > Other.AbsolutePosition.Y + Other.AbsoluteSize.Y / 2 then
                             Index += 1
                         end
@@ -3640,7 +3657,7 @@ local Library = {
                     -- LayoutOrder of the gap, counted without the section being carried
                     for _, Section in Page.Columns[Side] do
                         if Section ~= Held.Section then
-                            Section.Items.Section.Instance.LayoutOrder = Position * 2
+                            Section.Slot.LayoutOrder = Position * 2
                             Position += 1
                         end
                     end
@@ -3653,6 +3670,53 @@ local Library = {
                 end
 
                 Held.Target = Target
+            end
+
+            local function Glide(DeltaTime)
+                local Window = Library.CurrentWindow
+                if not Window then
+                    return
+                end
+
+                local Gliding = os.clock() < GlideUntil or (Held ~= nil and Held.Dragging)
+                for _, Page in Window.Pages do
+                    for Side, Column in Page.Columns do
+                        local Scroller = Page.ColumnsData[Side].Instance
+                        for _, Section in Column do
+                            if not Page.Active then
+                                Section.LastPosition = nil
+                                continue
+                            end
+
+                            if Held and Held.Dragging and Held.Section == Section then
+                                continue
+                            end
+
+                            local Slot, Frame = Section.Slot, Section.Items.Section.Instance
+                            local Height = math.floor(Frame.AbsoluteSize.Y / Window.Scale + 0.5)
+                            if Height > 0 and Slot.Size.Y.Offset ~= Height then
+                                Slot.Size = UDim2.new(1, 0, 0, Height)
+                            end
+
+                            local Position = (Slot.AbsolutePosition - Scroller.AbsolutePosition) / Window.Scale + Scroller.CanvasPosition
+                            local Offset = Section.Offset
+                            if Section.DropFrom then
+                                Offset = (Section.DropFrom - Slot.AbsolutePosition) / Window.Scale
+                                Section.DropFrom = nil
+                            elseif Gliding and Section.LastPosition then
+                                Offset += Section.LastPosition - Position
+                            end
+                            Section.LastPosition = Position
+
+                            Offset *= math.exp(-DeltaTime * GlideSpeed)
+                            if Offset.Magnitude < 0.5 then
+                                Offset = Vector2.new(0, 0)
+                            end
+                            Section.Offset = Offset
+                            Frame.Position = UDim2.fromOffset(Offset.X, Offset.Y)
+                        end
+                    end
+                end
             end
 
             Library.MakeSectionDraggable = function(Self, Section, Handle)
@@ -3718,6 +3782,7 @@ local Library = {
                 if Held and Held.Dragging then
                     Update(DeltaTime)
                 end
+                Glide(DeltaTime)
             end)
         end
 
